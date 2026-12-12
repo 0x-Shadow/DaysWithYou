@@ -56,6 +56,20 @@ Open that link in Chrome (Android) / Safari (iPhone), then:
 > per-device: entries written on the PC copy don't appear on the
 > phone until you **Export** there and **Import** on the phone.
 
+## Home-screen widget (Android)
+
+A web app can be installed as an icon, but browsers may not place
+**widgets** on the home screen — Android reserves those for native apps.
+For a live countdown widget (like *Pretty Progress*), install the tiny
+native companion in the sibling folder
+[`../DaysWithYouWidget/`](../DaysWithYouWidget/README.md):
+
+1. Copy `DaysWithYou-Widget.apk` to the phone and open it to install.
+2. Long-press the home screen → **Widgets** → **Days With You** → drag it out.
+3. The widget shows days together + progress to the next 100-day mark and
+   opens this diary when tapped. Its start date is set in the widget app
+   (default **13 February 2026**) — keep it in sync with Settings here.
+
 ## Change your date
 
 Open **Settings** → *Start date* → pick your day. It saves instantly.
