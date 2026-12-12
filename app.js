@@ -167,6 +167,12 @@
       applySyncResult(result);
       setSyncStatus(result.message, "success");
     } catch (error) {
+      // Pull-on-failure: the read + merge succeeded before the push failed, so
+      // the other phone's notes are already downloaded — adopt them exactly as
+      // a successful sync would (settings adoption lands in Task 5).
+      if (error && error.merged) {
+        applySyncResult({ ...error.merged, localChanged: true });
+      }
       const message = error instanceof Error ? error.message : "GitHub sync failed.";
       const safe = ["left unchanged", "was not uploaded", "still saved on this phone"]
         .some(s => message.includes(s));

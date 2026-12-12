@@ -279,6 +279,11 @@
         });
         return syncResult(merged, localChanged, true);
       } catch (error) {
+        // The read and merge already succeeded, so carry them on the error:
+        // the caller may still show the other phone's notes when the push fails.
+        if (error && typeof error === "object") {
+          error.merged = { entries: merged.entries, deleted: merged.deleted, settings };
+        }
         // 409/422: someone else wrote between our read and write — re-read
         // and re-merge, at most 3 attempts, then surface the conflict.
         if (error.code !== "conflict" || attempt === 2) throw error;

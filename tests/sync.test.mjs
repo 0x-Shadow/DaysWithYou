@@ -397,3 +397,65 @@ test("21. resetAutoSyncThrottle clears the stamp so the next gate call is true a
   resetAutoSyncThrottle();
   assert.equal(autoSyncGate(40_001, 30_000), true);
 });
+
+/* ── pull-on-failure: the merge survives a failed push ── */
+
+test("22. syncOnce: a failed PUT throws with the merged diary (remote-only entry included) on the error", async () => {
+  const calls = [];
+  const localEntry = { id: "local-1", date: "2026-12-01", text: "written here", created: 1 };
+  const remoteEntry = { id: "remote-1", date: "2026-12-02", text: "written there", created: 2 };
+  const remotePayload = makePayload({ settings: SETTINGS, entries: [remoteEntry], deleted: [] });
+
+  globalThis.fetch = recordingFetch(calls, (url, method) => {
+    if (method === "GET" && url === REPO_URL) {
+      return { status: 200, body: { private: true, default_branch: "main" } };
+    }
+    if (method === "GET" && url === READ_URL) {
+      return { status: 200, body: { content: toBase64(remotePayload), sha: "sha-remote" } };
+    }
+    if (method === "PUT" && url === WRITE_URL) {
+      return { status: 403, body: { message: "Resource not accessible by integration" } };
+    }
+    return unexpected(method, url);
+  });
+
+  try {
+    await assert.rejects(syncOnce(localOf([localEntry])), (err) => {
+      assert.ok(err instanceof Error);
+      assert.equal(err.merged.entries.some((e) => e.id === "remote-1"), true);
+      assert.deepEqual(
+        err.merged.entries.map((e) => e.id).sort(),
+        ["local-1", "remote-1"],
+      );
+      assert.deepEqual(err.merged.deleted, []);
+      assert.deepEqual(err.merged.settings, SETTINGS);
+      return true;
+    });
+    assert.equal(putsIn(calls).length, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("23. syncOnce: a failure before any merge (repo GET 401) carries no merged diary", async () => {
+  const calls = [];
+  const local = localOf([{ id: "local-1", date: "2026-12-01", text: "private note", created: 1 }]);
+
+  globalThis.fetch = recordingFetch(calls, (url, method) => {
+    if (method === "GET" && url === REPO_URL) {
+      return { status: 401, body: { message: "Bad credentials" } };
+    }
+    return unexpected(method, url);
+  });
+
+  try {
+    await assert.rejects(syncOnce(local), (err) => {
+      assert.ok(err instanceof Error);
+      assert.equal(err.merged, undefined);
+      return true;
+    });
+    assert.equal(putsIn(calls).length, 0);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
