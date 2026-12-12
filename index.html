@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Days With You</title>
+  <meta name="description" content="Count the days together — and keep a diary of every one.">
+  <meta name="theme-color" content="#7a1f2b">
+
+  <!-- PWA / home-screen install -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Days With You">
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- floating hearts -->
+  <div class="bg-hearts" aria-hidden="true">
+    <span style="--x:8%;  --d:22s; --delay:0s;   --s:1.0">♥</span>
+    <span style="--x:22%; --d:30s; --delay:-6s;  --s:0.7">♥</span>
+    <span style="--x:41%; --d:26s; --delay:-12s; --s:1.3">♥</span>
+    <span style="--x:63%; --d:34s; --delay:-3s;  --s:0.8">♥</span>
+    <span style="--x:78%; --d:24s; --delay:-16s; --s:1.1">♥</span>
+    <span style="--x:91%; --d:29s; --delay:-9s;  --s:0.7">♥</span>
+  </div>
+
+  <main class="app">
+    <header class="app-header">
+      <h1 id="app-title">Days With You</h1>
+      <p class="app-subtitle" id="app-subtitle">since 13 February 2026</p>
+    </header>
+
+    <!-- ══════════ HOME / COUNTDOWN ══════════ -->
+    <section id="view-home" class="view active" aria-label="Countdown">
+      <div class="card hero">
+        <p class="eyebrow" id="hero-eyebrow">together since</p>
+        <p class="hero-date" id="hero-date">13 February 2026</p>
+
+        <div class="day-number"><span id="day-number">—</span></div>
+        <p class="day-caption" id="day-caption">days together</p>
+
+        <div class="live-grid">
+          <div class="cell"><strong id="live-h">00</strong><span>hours</span></div>
+          <div class="cell"><strong id="live-m">00</strong><span>minutes</span></div>
+          <div class="cell"><strong id="live-s">00</strong><span>seconds</span></div>
+        </div>
+
+        <p class="since-line" id="since-line">&nbsp;</p>
+
+        <div class="milestone-next" id="milestone-next">
+          <div class="ms-label">
+            <span id="ms-name">Next milestone</span>
+            <span id="ms-in" class="ms-in"></span>
+          </div>
+          <div class="progress"><div class="progress-fill" id="ms-progress"></div></div>
+        </div>
+
+        <div class="milestone-chips" id="milestone-chips"></div>
+      </div>
+    </section>
+
+    <!-- ══════════ DIARY ══════════ -->
+    <section id="view-diary" class="view" aria-label="Diary">
+      <form id="entry-form" class="card form" autocomplete="off">
+        <div class="form-head">
+          <h2 id="form-title">New entry</h2>
+          <input type="date" id="entry-date" required>
+        </div>
+        <textarea id="entry-text" rows="4" maxlength="4000"
+          placeholder="What happened today? A small moment, a big feeling…"
+          required></textarea>
+        <div class="form-actions">
+          <button type="submit" class="btn primary" id="entry-submit">Save entry</button>
+          <button type="button" class="btn ghost" id="entry-cancel" hidden>Cancel</button>
+          <span class="char-count" id="char-count" aria-hidden="true"></span>
+        </div>
+      </form>
+
+      <div id="timeline" class="timeline"></div>
+      <p id="diary-empty" class="empty" hidden>
+        <span class="empty-heart">♥</span>
+        Your story starts here.<br>Write the first entry above — even one line counts.
+      </p>
+    </section>
+
+    <!-- ══════════ SETTINGS ══════════ -->
+    <section id="view-settings" class="view" aria-label="Settings">
+      <div class="card settings-group">
+        <h2>Our story</h2>
+        <label class="field">
+          <span>Title</span>
+          <input type="text" id="set-title" maxlength="40" placeholder="Days With You">
+        </label>
+        <label class="field">
+          <span>Start date</span>
+          <input type="date" id="set-start">
+        </label>
+      </div>
+
+      <div class="card settings-group">
+        <h2>Backup</h2>
+        <p class="hint">Your diary lives only on this device. Export it to keep it safe
+          or to move it to another phone.</p>
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="btn-export">Export</button>
+          <label class="btn ghost" tabindex="0">Import
+            <input type="file" id="import-file" accept="application/json,.json" hidden>
+          </label>
+        </div>
+        <button type="button" class="btn danger" id="btn-clear">Delete all entries…</button>
+      </div>
+
+      <div class="card settings-group">
+        <h2>Install on your phone</h2>
+        <p class="hint">
+          <strong>iPhone / iPad:</strong> Share&nbsp;→&nbsp;“Add to Home Screen”.<br>
+          <strong>Android:</strong> ⋮ menu&nbsp;→&nbsp;“Install app”.<br>
+          It then opens full-screen and works offline.
+        </p>
+        <button type="button" class="btn primary" id="btn-install" hidden>Install app</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ══════════ TAB BAR ══════════ -->
+  <nav class="tabbar" aria-label="Navigation">
+    <button class="tab active" data-view="home" aria-label="Countdown">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.7-9.6-9.1C.7 8.4 2.6 4.7 6.2 4.2c2.2-.3 4.3.8 5.8 2.6 1.5-1.8 3.6-2.9 5.8-2.6 3.6.5 5.5 4.2 3.8 7.7C19.5 16.3 12 21 12 21z"/></svg>
+      <span>Us</span>
+    </button>
+    <button class="tab" data-view="diary" aria-label="Diary">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11a3 3 0 0 1 3 3v15H8a3 3 0 0 1-3-3V3zm2 2v13a1 1 0 0 0 1 1h10V6a1 1 0 0 0-1-1H7zm2 3h7v2H9V8zm0 4h7v2H9v-2z"/></svg>
+      <span>Diary</span>
+    </button>
+    <button class="tab" data-view="settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 6a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm9-2.9v1.8l-2.1.5a7 7 0 0 0-.7 1.7l1.1 1.9-1.3 1.3-1.9-1.1a7 7 0 0 0-1.7.7l-.5 2.1h-1.8l-.5-2.1a7 7 0 0 0-1.7-.7l-1.9 1.1-1.3-1.3 1.1-1.9a7 7 0 0 0-.7-1.7L3 12.9v-1.8l2.1-.5a7 7 0 0 0 .7-1.7L4.7 7 6 5.7l1.9 1.1a7 7 0 0 0 1.7-.7l.5-2.1h1.8l.5 2.1a7 7 0 0 0 1.7.7L18 5.7 19.3 7l-1.1 1.9a7 7 0 0 0 .7 1.7l2.1.5z"/></svg>
+      <span>Settings</span>
+    </button>
+  </nav>
+
+  <noscript><p style="text-align:center;padding:2rem">This app needs JavaScript to count the days. ♥</p></noscript>
+  <script src="app.js"></script>
+</body>
+</html>

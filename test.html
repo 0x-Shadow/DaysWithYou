@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html>
+<body style="margin:0">
+<iframe id="f" src="/" style="width:412px;height:900px;border:0"></iframe>
+<div id="out" style="font:13px monospace;padding:8px;white-space:pre-wrap"></div>
+<script>
+const results = [];
+const assert = (c, m) => { if (!c) throw new Error(m); };
+const pass = n => { results.push("PASS: " + n); flush(); };
+const fail = (n, e) => { results.push("FAIL: " + n + " -> " + (e && e.message || e)); flush(); };
+const flush = () => { document.getElementById("out").textContent = results.join("\n"); };
+window.onerror = (msg, src, line) => { results.push("WINDOW.ERROR: " + msg + " @" + line); flush(); };
+const frame = () => document.getElementById("f");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function reloadFrame(hash) {
+  const fr = frame();
+  // hash-only src changes don't reload a frame — bust the URL with a query
+  await new Promise(r => { fr.onload = r; fr.src = "/?t=" + Date.now() + (hash || ""); });
+  await sleep(600);
+  return fr.contentDocument;
+}
+
+async function run() {
+  let d = frame().contentDocument;
+  const f = () => frame().contentWindow;
+
+  // 1 — countdown rendered
+  try {
+    const n = d.getElementById("day-number").textContent;
+    assert(/^\d+$/.test(n) && +n > 300, "day-number=" + n);
+    pass("countdown renders (" + n + " days)");
+  } catch (e) { fail("countdown renders", e); }
+
+  // 2 — tab navigation
+  try {
+    d.querySelector('.tab[data-view="diary"]').click();
+    assert(d.getElementById("view-diary").classList.contains("active"), "diary not active");
+    pass("tab navigation");
+  } catch (e) { fail("tab navigation", e); }
+
+  // 3 — save an entry
+  try {
+    d.getElementById("entry-date").value = "2026-12-12";
+    const ta = d.getElementById("entry-text");
+    ta.value = "Test entry from E2E";
+    d.getElementById("entry-form").dispatchEvent(new (f().Event)("submit", { bubbles: true, cancelable: true }));
+    const entries = d.querySelectorAll("#timeline .entry");
+    assert(entries.length === 1, "entries=" + entries.length);
+    assert(entries[0].textContent.includes("Test entry from E2E"), "text missing");
+    assert(d.getElementById("diary-empty").hidden === true, "empty state still visible");
+    pass("save entry renders in timeline");
+  } catch (e) { fail("save entry", e); }
+
+  // 4 — persists across reload
+  try {
+    d = await reloadFrame("#diary");
+    const entries = d.querySelectorAll("#timeline .entry");
+    assert(entries.length === 1, "after reload entries=" + entries.length);
+    assert(entries[0].textContent.includes("Test entry from E2E"), "text lost");
+    pass("entry persists across reload (localStorage)");
+  } catch (e) { fail("persistence", e); }
+
+  // 5 — edit an entry
+  try {
+    d.querySelector("#timeline .entry .link-btn").click();          // Edit
+    const ta = d.getElementById("entry-text");
+    assert(ta.value === "Test entry from E2E", "form not populated: " + ta.value);
+    ta.value = "Edited entry";
+    d.getElementById("entry-form").dispatchEvent(new (f().Event)("submit", { bubbles: true, cancelable: true }));
+    const entries = d.querySelectorAll("#timeline .entry");
+    assert(entries.length === 1, "entries after edit=" + entries.length);
+    assert(entries[0].textContent.includes("Edited entry"), "edit not applied");
+    pass("edit entry");
+  } catch (e) { fail("edit entry", e); }
+
+  // 6 — delete an entry (override confirm dialogs)
+  try {
+    f().confirm = () => true;
+    d.querySelector("#timeline .entry .link-btn.del").click();      // Delete
+    const entries = d.querySelectorAll("#timeline .entry");
+    assert(entries.length === 0, "entries after delete=" + entries.length);
+    assert(d.getElementById("diary-empty").hidden === false, "empty state not restored");
+    pass("delete entry + empty state restored");
+  } catch (e) { fail("delete entry", e); }
+
+  // 7 — settings: change start date updates countdown
+  try {
+    d.querySelector('.tab[data-view="settings"]').click();
+    const inp = d.getElementById("set-start");
+    inp.value = "2026-12-01";
+    inp.dispatchEvent(new (f().Event)("change", { bubbles: true }));
+    const n = d.getElementById("day-number").textContent;
+    assert(n === "11", "expected 11 days, got " + n);
+    pass("changing start date updates countdown (" + n + " days)");
+  } catch (e) { fail("start date change", e); }
+
+  // 8 — title change updates header + document.title
+  try {
+    const t = d.getElementById("set-title");
+    t.value = "Our Story";
+    t.dispatchEvent(new (f().Event)("change", { bubbles: true }));
+    assert(d.getElementById("app-title").textContent === "Our Story", "header not updated");
+    assert(d.title === "Our Story", "document.title not updated");
+    pass("title change updates header + tab title");
+  } catch (e) { fail("title change", e); }
+
+  // 9 — data survives reload after settings change
+  try {
+    d = await reloadFrame("#home");
+    assert(d.getElementById("day-number").textContent === "11", "start date not persisted");
+    assert(d.getElementById("app-title").textContent === "Our Story", "title not persisted");
+    pass("settings persist across reload");
+  } catch (e) { fail("settings persistence", e); }
+
+  // 10 — service worker registered
+  try {
+    const reg = await f().navigator.serviceWorker.getRegistration();
+    assert(!!reg, "no service worker registration");
+    pass("service worker registered");
+  } catch (e) { fail("service worker", e); }
+
+  // 11 — restore defaults (so running the test never leaves a trace)
+  try {
+    const inp = d.getElementById("set-start");
+    inp.value = "2026-02-13";
+    inp.dispatchEvent(new (f().Event)("change", { bubbles: true }));
+    const t = d.getElementById("set-title");
+    t.value = "Days With You";
+    t.dispatchEvent(new (f().Event)("change", { bubbles: true }));
+    pass("restored default settings");
+  } catch (e) { fail("restore defaults", e); }
+
+  finished = true;
+  clearTimeout(guard);
+  document.getElementById("out").textContent = results.join("\n") + "\n[done]";
+}
+let finished = false;
+let guard;
+window.addEventListener("load", () => setTimeout(run, 1500));
+guard = setTimeout(() => { if (!finished) { results.push("TIMEOUT: run() did not finish"); flush(); } }, 20000);
+</script>
+</body>
+</html>
