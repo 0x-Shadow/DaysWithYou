@@ -165,11 +165,14 @@ AUTO_SYNC_MIN_INTERVAL = 30_000;   // ms
 ```
 
 `sync.js` owns the mutable `lastAutoSyncAt` timestamp. Two functions expose it:
-`shouldAutoSync(now, lastAt, min)` is the **pure** policy —
+`shouldAutoSync(now, lastAt, min)` is the **pure** policy — `lastAt === 0` means
+no automatic attempt has ever run and always qualifies; otherwise
 `now - lastAt >= minInterval`, so a gap of exactly 30 000 ms qualifies — and is
 unit-tested directly; `autoSyncGate(now, min)` is the **stateful** wrapper the
-app actually calls, which returns the same answer and, when it returns `true`,
-stamps `lastAutoSyncAt = now`. `resetAutoSyncThrottle()` clears that stamp and
+app actually calls, which delegates to that policy unchanged and, when it
+returns `true`, stamps `lastAutoSyncAt = now`. The "never attempted" rule lives
+in the policy rather than the wrapper, so the two can never disagree about the
+same inputs. `resetAutoSyncThrottle()` clears that stamp and
 exists only so tests can exercise the foreground path without waiting.
 
 Fires when:
