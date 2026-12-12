@@ -128,6 +128,7 @@
 
   /* ── GitHub diary sync ─────────────────── */
   let syncInFlight = false;
+  const AUTO_SYNC_MIN_INTERVAL = 30000;   // ms between automatic attempts
 
   function setSyncStatus(message, kind = "idle") {
     const status = $("github-sync-status");
@@ -181,6 +182,17 @@
       syncInFlight = false;
       $("github-sync-now").disabled = false;
     }
+  }
+
+  /** Automatic sync: fires on boot and on returning to the foreground.
+      Skips when no token is configured, a sync is already in flight, or
+      autoSyncGate refuses (last automatic attempt under AUTO_SYNC_MIN_INTERVAL
+      ago). Manual actions bypass the throttle entirely. */
+  function autoSync() {
+    if (!state.github.token) return;
+    if (syncInFlight) return;
+    if (!window.DWY.sync.autoSyncGate(Date.now(), AUTO_SYNC_MIN_INTERVAL)) return;
+    void syncDiary(true);
   }
 
   function persistDiaryAndSync() {
@@ -666,6 +678,15 @@
     renderCountdown();
     setInterval(renderCountdown, 1000);
     showView(location.hash.slice(1) || "home", false);
+
+    // automatic sync triggers: on open, on becoming visible, on bfcache restore
+    autoSync();
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") autoSync();
+    });
+    window.addEventListener("pageshow", ev => {
+      if (ev.persisted) autoSync();
+    });
 
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       // Reload once when an UPDATED service worker takes over, so shell changes
