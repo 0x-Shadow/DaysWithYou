@@ -9,6 +9,7 @@
   const KEYS = {
     start: "dwy.startDate",
     title: "dwy.title",
+    settingsUpdated: "dwy.settingsUpdatedAt",
     entries: "dwy.entries",
     deleted: "dwy.deletedEntries",
     github: "dwy.githubSync",
@@ -39,6 +40,7 @@
   const state = {
     start: store.get(KEYS.start, DEFAULT_START),
     title: store.get(KEYS.title, DEFAULT_TITLE),
+    settingsUpdatedAt: Number(store.get(KEYS.settingsUpdated, "0")) || 0,
     entries: loadEntries(),
     deleted: loadDeleted(),
     github: loadGitHubSettings(),
@@ -136,14 +138,35 @@
     status.dataset.state = kind;
   }
 
-  /** Adopt a sync result into local state. Settings adoption lands in Task 5 —
-      this handles diary entries only. */
+  /** Adopt a sync result into local state: diary entries when they changed,
+      and settings only when the merged copy is newer than the local one
+      (same last-writer-wins rule as the merge, applied at the boundary). */
   function applySyncResult(result) {
-    if (!result.localChanged) return;
-    state.entries = result.entries;
-    state.deleted = result.deleted;
-    saveDiaryLocally();
-    renderDiary();
+    if (result.localChanged) {
+      state.entries = result.entries;
+      state.deleted = result.deleted;
+      saveDiaryLocally();
+      renderDiary();
+    }
+
+    const incoming = result.settings;
+    if (incoming && incoming.updatedAt > state.settingsUpdatedAt &&
+        /^\d{4}-\d{2}-\d{2}$/.test(incoming.startDate)) {
+      // An empty synced title must never blank the header/tab title.
+      state.title = typeof incoming.title === "string" && incoming.title.trim()
+        ? incoming.title : state.title;
+      state.start = incoming.startDate;
+      state.settingsUpdatedAt = incoming.updatedAt;
+      store.set(KEYS.title, state.title);
+      store.set(KEYS.start, state.start);
+      store.set(KEYS.settingsUpdated, String(state.settingsUpdatedAt));
+      const setTitle = $("set-title");
+      if (setTitle) setTitle.value = state.title;
+      const setStart = $("set-start");
+      if (setStart) setStart.value = state.start;
+      applyTitle();
+      renderCountdown();
+    }
   }
 
   async function syncDiary(automatic = false) {
@@ -162,15 +185,14 @@
         owner, repo, token,
         entries: state.entries,
         deleted: state.deleted,
-        // updatedAt stays 0 until settings sync lands in Task 5.
-        settings: { title: state.title, startDate: state.start, updatedAt: 0 },
+        settings: { title: state.title, startDate: state.start, updatedAt: state.settingsUpdatedAt },
       });
       applySyncResult(result);
       setSyncStatus(result.message, "success");
     } catch (error) {
       // Pull-on-failure: the read + merge succeeded before the push failed, so
       // the other phone's notes are already downloaded — adopt them exactly as
-      // a successful sync would (settings adoption lands in Task 5).
+      // a successful sync would.
       if (error && error.merged) {
         applySyncResult({ ...error.merged, localChanged: true });
       }
@@ -530,13 +552,19 @@
     setTitle.addEventListener("change", () => {
       state.title = setTitle.value.trim() || DEFAULT_TITLE;
       store.set(KEYS.title, state.title);
+      state.settingsUpdatedAt = Date.now();
+      store.set(KEYS.settingsUpdated, String(state.settingsUpdatedAt));
       applyTitle();
+      void syncDiary(true);
     });
     setStart.addEventListener("change", () => {
       if (!setStart.value) return;
       state.start = setStart.value;
       store.set(KEYS.start, state.start);
+      state.settingsUpdatedAt = Date.now();
+      store.set(KEYS.settingsUpdated, String(state.settingsUpdatedAt));
       renderCountdown();
+      void syncDiary(true);
     });
 
     $("btn-export").addEventListener("click", exportDiary);

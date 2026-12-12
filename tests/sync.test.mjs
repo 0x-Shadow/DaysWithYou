@@ -459,3 +459,39 @@ test("23. syncOnce: a failure before any merge (repo GET 401) carries no merged 
     globalThis.fetch = realFetch;
   }
 });
+
+test("24. syncOnce returns settings merged last-writer-wins from the remote", async () => {
+  const calls = [];
+  const local = {
+    ...localOf([], []),
+    settings: { title: "Old", startDate: "2026-01-01", updatedAt: 1 },
+  };
+  const remotePayload = makePayload({
+    settings: { title: "New", startDate: "2026-02-13", updatedAt: 2 },
+    entries: [],
+    deleted: [],
+  });
+
+  globalThis.fetch = recordingFetch(calls, (url, method) => {
+    if (method === "GET" && url === REPO_URL) {
+      return { status: 200, body: { private: true, default_branch: "main" } };
+    }
+    if (method === "GET" && url === READ_URL) {
+      return { status: 200, body: { content: toBase64(remotePayload), sha: "sha-remote" } };
+    }
+    if (method === "PUT" && url === WRITE_URL) {
+      return { status: 200, body: { content: "pushed", sha: "sha-new" } };
+    }
+    return unexpected(method, url);
+  });
+
+  try {
+    const result = await syncOnce(local);
+
+    assert.equal(result.settings.title, "New");
+    assert.equal(result.settings.startDate, "2026-02-13");
+    assert.equal(result.localChanged, true);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

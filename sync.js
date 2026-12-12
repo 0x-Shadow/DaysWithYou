@@ -235,9 +235,9 @@
   }
 
   /** One full sync: pull the repo, merge remote into the passed-in local
-      state, push only when the merged payload differs from the remote one.
-      `settings` is carried through from `local.settings` unchanged — merging
-      remote settings lands in a later task. Never touches DOM or storage. */
+      state (settings merged last-writer-wins alongside entries), push only
+      when the merged payload differs from the remote one. Never touches DOM
+      or storage. */
   async function syncOnce(local) {
     const { owner, repo, token, entries, deleted, settings } = local;
     const message = `Synced with ${owner}/${repo}.`;
@@ -254,12 +254,15 @@
 
     const localPayload = makePayload({ settings, entries, deleted });
     const syncResult = (merged, localChanged, remoteChanged) =>
-      ({ entries: merged.entries, deleted: merged.deleted, localChanged, remoteChanged, message });
+      ({ entries: merged.entries, deleted: merged.deleted, settings: merged.settings, localChanged, remoteChanged, message });
 
     for (let attempt = 0; ; attempt++) {
       const remote = await readGitHubDiary(owner, repo, token, branch);
-      const merged = mergeDiary(entries, deleted, remote.data.entries, remote.data.deleted);
-      const mergedPayload = makePayload({ settings, entries: merged.entries, deleted: merged.deleted });
+      const merged = {
+        ...mergeDiary(entries, deleted, remote.data.entries, remote.data.deleted),
+        settings: mergeSettings(settings, remote.data.settings),
+      };
+      const mergedPayload = makePayload(merged);
       const localChanged = mergedPayload !== localPayload;
 
       // Nothing new on either side: skip the commit (no rate-limit burn).
@@ -282,7 +285,7 @@
         // The read and merge already succeeded, so carry them on the error:
         // the caller may still show the other phone's notes when the push fails.
         if (error && typeof error === "object") {
-          error.merged = { entries: merged.entries, deleted: merged.deleted, settings };
+          error.merged = { entries: merged.entries, deleted: merged.deleted, settings: merged.settings };
         }
         // 409/422: someone else wrote between our read and write — re-read
         // and re-merge, at most 3 attempts, then surface the conflict.
