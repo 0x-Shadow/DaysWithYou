@@ -13,6 +13,8 @@ no accounts, no servers, no tracking. Your diary stays on your device.
   (edit & delete included)
 - **Settings** — change the start date or title anytime, export/import your diary as JSON
 - **PWA** — add to home screen, opens full-screen, works offline (service worker)
+- **“Midnight Vow” theme** — dark editorial design: hairline-ruled layout,
+  Fraunces display numerals, rose accent (see `DESIGN.md`)
 - **Private by design** — everything lives in `localStorage` on your phone
 
 ## Run it locally
@@ -70,5 +72,6 @@ powershell -File scripts/generate-icons.ps1
 
 Vanilla HTML/CSS/JS — zero dependencies, zero build step.
 Files: `index.html` · `styles.css` · `app.js` · `manifest.webmanifest` · `sw.js` · `icons/`
-Typography: **Playfair Display** (Google Fonts, cached by the service worker —
-falls back to system serif offline).
+Typography: **Fraunces** (display) + **Instrument Sans** (UI) — Google Fonts,
+cached by the service worker, falls back to system fonts offline.
+Design system & do/don't rules: see [`DESIGN.md`](DESIGN.md).
