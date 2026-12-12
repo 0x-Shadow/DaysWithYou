@@ -28,7 +28,9 @@ python -m http.server 8080
 # → open http://localhost:8080
 ```
 
-> Open it over `http://` (not `file://`) so the service worker & install prompt work.
+> Open it over `http://localhost` (not `file://`, not a LAN IP like
+> `192.168.x.x`) — browsers only allow install + service workers on
+> **secure origins**, and plain-HTTP LAN addresses don't count.
 
 ## Tests
 
@@ -38,10 +40,21 @@ save → reload → edit → delete → settings in an iframe and prints PASS/FA
 
 ## Install on your phone
 
+**Live (HTTPS — this is the installable one):**
+<https://0x-shadow.github.io/DaysWithYou/> → <https://github.com/0x-Shadow/DaysWithYou>
+
+Open that link in Chrome (Android) / Safari (iPhone), then:
+
 | | Steps |
 |---|---|
 | **iPhone / iPad (Safari)** | Share button → **Add to Home Screen** |
-| **Android (Chrome)** | ⋮ menu → **Install app** (or the banner) |
+| **Android (Chrome)** | ⋮ menu → **Install app** (or the install banner) |
+
+> "App can't be installed" almost always means you opened a
+> non-secure copy (`file://…/index.html` or `http://192.168.x.x:8087`)
+> — use the HTTPS link above on the phone. Note the diary is
+> per-device: entries written on the PC copy don't appear on the
+> phone until you **Export** there and **Import** on the phone.
 
 ## Change your date
 
@@ -60,7 +73,7 @@ The default is **13 February 2026**.
 3. Visit `https://<user>.github.io/<repo>/` and add it to your home screen.
 
 After you edit any shell file (`index.html`, `styles.css`, `app.js`), bump
-`CACHE` in `sw.js` (currently `dwy-v2` → `dwy-v3`, and so on) so phones pick
+`CACHE` in `sw.js` (currently `dwy-v4` → `dwy-v5`, and so on) so phones pick
 up the update — the app reloads itself once when a new service worker lands.
 
 ## Regenerate icons
