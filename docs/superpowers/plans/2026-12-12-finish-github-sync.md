@@ -338,7 +338,7 @@ git commit -m "Sync title and start date between phones (last-writer-wins)"
 ### Task 6: Browser tests for the sync path
 
 **Files:**
-- Modify: `test.html` (new checks 12-18, after the existing 11)
+- Modify: `test.html` (new checks 12-19, after the existing 11)
 
 **Interfaces:**
 - Consumes: the Settings form, `DWY.sync.resetAutoSyncThrottle()`, `DWY.sync.makePayload`.
@@ -360,7 +360,7 @@ function mockGitHub(script) {
 }
 ```
 
-- [ ] **Step 2: Add checks 12-18 (all after check 11, before `finished = true`)**
+- [ ] **Step 2: Add checks 12-19 (all after check 11, before `finished = true`)**
 
 12. **Connect + pull**: seed the Settings inputs (`owner = "0x-Shadow"`, `repo = "diary"`, `token = "ghp_TEST_TOKEN_NOT_REAL"`), `mockGitHub` returning a private repo and a base64 payload containing a remote-only entry; click `#github-connect`; assert a `#timeline .entry` with that text and `#github-sync-status` `data-state === "success"`.
 13. **Public repo refused**: mock returns `private: false`; click `#github-connect`; assert status `data-state === "error"` with `/private GitHub repository/`, and `calls` has no `PUT`.
@@ -368,7 +368,8 @@ function mockGitHub(script) {
 15. **Conflict retry**: first `PUT` → 409, re-read returns a payload with a different entry, second `PUT` → 200; assert both entries render and status is `success`.
 16. **Save pushes**: mock answers every `GET` with the current merged payload and records `PUT` bodies; type a new entry, submit the form; assert the last `PUT`'s decoded base64 contains that entry's text.
 17. **Foreground auto-sync**: `f().DWY.sync.resetAutoSyncThrottle()`; dispatch `new f().Event("visibilitychange")` on `f().document`; await ~400 ms; assert a `GET` to `api.github.com` was recorded and status is `success`.
-18. **Cleanup**: click `#github-disconnect`, restore `set-title` to `Days With You` and `set-start` to `2026-02-13`; assert status says `GitHub disconnected` and localStorage holds no token (`f().localStorage.getItem("dwy.githubSync")` parses to an empty token).
+18. **Settings adoption (spec §12)**: mock a pull whose remote payload carries `settings: { title: "Synced Title", startDate: "2026-03-01", updatedAt: Date.now() + 1000 }` (newer than local); click `#github-sync-now`; assert `#app-title` and `#set-title` both read `Synced Title` and `#set-start` reads `2026-03-01`.
+19. **Cleanup**: click `#github-disconnect`, restore `set-title` to `Days With You` and `set-start` to `2026-02-13`; assert status says `GitHub disconnected` and localStorage holds no token (`f().localStorage.getItem("dwy.githubSync")` parses to an empty token).
 
 These must stay the **last** checks in the file: check 12 writes a token to `localStorage`, and any `reloadFrame()` after it would fire a real boot sync against the live API. The suite must end with no frame reload at all.
 
@@ -378,11 +379,11 @@ These must stay the **last** checks in the file: check 12 writes a token to `loc
 python3 -m http.server 8080 &
 node /tmp/opencode/dwy-verify/drive.mjs
 ```
-Expected: exit 0, all 18 checks PASS, `[done]`, no `FAIL`/`WINDOW.ERROR`.
+Expected: exit 0, all 19 checks PASS, `[done]`, no `FAIL`/`WINDOW.ERROR`.
 
 - [ ] **Step 4: Confirm the harness leaves no trace**
 
-Run the driver a second time. Expected: exit 0 with the same 18 checks passing — proving check 18's cleanup worked and the suite is repeatable.
+Run the driver a second time. Expected: exit 0 with the same 19 checks passing — proving check 19's cleanup worked and the suite is repeatable.
 
 - [ ] **Step 5: Commit**
 
@@ -445,7 +446,7 @@ Placed after **Back up your diary**. It must cover, in this order: what syncs (d
 - Line 14 feature bullet: mention title/start-date sync.
 - Lines 87-89: `CACHE` example `dwy-v4` → `dwy-v5` becomes `dwy-v5` → `dwy-v6`.
 - Line 100 file list: add `sync.js`.
-- Lines 37-39 test count: `11 checks` → `18 checks`.
+- Lines 37-39 test count: `11 checks` → `19 checks`.
 
 - [ ] **Step 3: Verify every documented command**
 
