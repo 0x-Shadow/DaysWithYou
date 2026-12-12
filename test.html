@@ -21,6 +21,18 @@ async function reloadFrame(hash) {
   return fr.contentDocument;
 }
 
+function mockGitHub(script) {
+  const f = frame().contentWindow;
+  const calls = [];
+  f.fetch = async (url, options = {}) => {
+    const method = (options.method || "GET").toUpperCase();
+    calls.push({ url: String(url), method, body: options.body });
+    const r = script(String(url), method, calls);
+    return new f.Response(JSON.stringify(r.body), { status: r.status || 200 });
+  };
+  return calls;
+}
+
 async function run() {
   let d = frame().contentDocument;
   const f = () => frame().contentWindow;
@@ -130,6 +142,213 @@ async function run() {
     t.dispatchEvent(new (f().Event)("change", { bubbles: true }));
     pass("restored default settings");
   } catch (e) { fail("restore defaults", e); }
+
+  // 12-19 — sync path with a mocked GitHub API in the iframe realm.
+  // These MUST stay last: check 12 writes a token to localStorage, and any
+  // reloadFrame() after it would fire a real boot sync against the live API.
+  // A fetch mock is therefore installed before every triggering action and
+  // never removed, and this suite ends without reloading the frame at all.
+  const b64encode = text => {
+    const bytes = new TextEncoder().encode(text);
+    let binary = "";
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+    }
+    return btoa(binary);
+  };
+  const b64decode = encoded => new TextDecoder().decode(
+    Uint8Array.from(atob(String(encoded).replace(/\s/g, "")), c => c.charCodeAt(0)));
+  const statusEl = () => d.getElementById("github-sync-status");
+  async function waitUntil(pred, timeout = 3000) {
+    const start = Date.now();
+    while (Date.now() - start < timeout) {
+      if (pred()) return true;
+      await sleep(25);
+    }
+    return pred();
+  }
+  const waitForStatus = state => waitUntil(() => statusEl().dataset.state === state)
+    .then(() => statusEl());
+  const remotePayload = (settings, entries, deleted = []) =>
+    f().DWY.sync.makePayload({ settings, entries, deleted });
+  const localSettings = { title: "Days With You", startDate: "2026-02-13", updatedAt: 0 };
+  let calls16 = null;
+
+  // 12 — connect + pull
+  try {
+    d.getElementById("github-owner").value = "0x-Shadow";
+    d.getElementById("github-repo").value = "diary";
+    d.getElementById("github-token").value = "ghp_TEST_TOKEN_NOT_REAL";
+    const remoteEntry = {
+      id: "remote-entry-12", date: "2026-12-10", text: "Remote-only entry from GitHub",
+      created: 1765000000000, updated: 1765000000000,
+    };
+    const payload = remotePayload(localSettings, [remoteEntry]);
+    const calls = mockGitHub((url, method) => {
+      if (method === "PUT") return { body: {} };
+      if (url.includes("/contents/")) return { body: { content: b64encode(payload), sha: "sha-12" } };
+      return { body: { private: true, default_branch: "main" } };
+    });
+    d.getElementById("github-connect").click();
+    const st = await waitForStatus("success");
+    assert(st.dataset.state === "success", "status=" + st.dataset.state + " " + st.textContent);
+    const entries = [...d.querySelectorAll("#timeline .entry")];
+    assert(entries.some(e => e.textContent.includes("Remote-only entry from GitHub")),
+      "remote entry not rendered: " + entries.map(e => e.textContent).join(" | "));
+    assert(calls.some(c => c.method === "GET" && c.url.includes("api.github.com")), "no GET recorded");
+    pass("connect pulls remote entry and reports success");
+  } catch (e) { fail("connect + pull", e); }
+
+  // 13 — public repo refused
+  try {
+    d.getElementById("github-owner").value = "0x-Shadow";
+    d.getElementById("github-repo").value = "diary";
+    d.getElementById("github-token").value = "ghp_TEST_TOKEN_NOT_REAL";
+    const calls = mockGitHub((url, method) => {
+      if (method === "PUT") return { body: {} };
+      if (url.includes("/contents/")) return { body: { content: "", sha: "sha-13" } };
+      return { body: { private: false, default_branch: "main" } };
+    });
+    d.getElementById("github-connect").click();
+    const st = await waitForStatus("error");
+    assert(st.dataset.state === "error", "status=" + st.dataset.state + " " + st.textContent);
+    assert(/private GitHub repository/.test(st.textContent), "status=" + st.textContent);
+    assert(calls.some(c => c.method === "GET" && c.url.includes("/repos/")), "repo GET not recorded");
+    assert(!calls.some(c => c.method === "PUT"), "PUT issued to a public repo");
+    pass("public repo refused and nothing uploaded");
+  } catch (e) { fail("public repo refused", e); }
+
+  // 14 — 401 surfaced
+  try {
+    const calls = mockGitHub(() => ({ status: 401, body: { message: "Bad credentials" } }));
+    d.getElementById("github-sync-now").click();
+    const st = await waitForStatus("error");
+    assert(st.dataset.state === "error", "status=" + st.dataset.state + " " + st.textContent);
+    assert(/rejected this token/.test(st.textContent), "status=" + st.textContent);
+    assert(calls.length > 0, "no request recorded");
+    pass("401 token error surfaced");
+  } catch (e) { fail("401 surfaced", e); }
+
+  // 15 — conflict retry: 409 on first PUT, re-read, successful second PUT
+  try {
+    let contentsGets = 0;
+    let puts = 0;
+    const firstEntry = {
+      id: "conflict-first-read", date: "2026-12-11", text: "Conflict first-read entry",
+      created: 1765100000000, updated: 1765100000000,
+    };
+    const secondEntry = {
+      id: "conflict-second-read", date: "2026-12-11", text: "Conflict second-read entry",
+      created: 1765200000000, updated: 1765200000000,
+    };
+    const firstPayload = remotePayload(localSettings, [firstEntry]);
+    const secondPayload = remotePayload(localSettings, [firstEntry, secondEntry]);
+    const calls = mockGitHub((url, method) => {
+      if (method === "PUT") {
+        puts++;
+        return puts === 1 ? { status: 409, body: { message: "Conflict" } } : { body: {} };
+      }
+      if (url.includes("/contents/")) {
+        contentsGets++;
+        return { body: { content: b64encode(contentsGets === 1 ? firstPayload : secondPayload), sha: "sha-15-" + contentsGets } };
+      }
+      return { body: { private: true, default_branch: "main" } };
+    });
+    d.getElementById("github-sync-now").click();
+    const st = await waitForStatus("success");
+    assert(st.dataset.state === "success", "status=" + st.dataset.state + " " + st.textContent);
+    assert(calls.filter(c => c.method === "PUT").length === 2,
+      "PUTs=" + calls.filter(c => c.method === "PUT").length);
+    assert(calls.filter(c => c.method === "GET" && c.url.includes("/contents/")).length === 2,
+      "contents GETs=" + calls.filter(c => c.method === "GET" && c.url.includes("/contents/")).length);
+    const texts = [...d.querySelectorAll("#timeline .entry")].map(e => e.textContent);
+    assert(texts.some(t => t.includes("Conflict first-read entry")), "first-read entry missing: " + texts.join(" | "));
+    assert(texts.some(t => t.includes("Conflict second-read entry")), "second-read entry missing: " + texts.join(" | "));
+    assert(texts.some(t => t.includes("Remote-only entry from GitHub")), "local entry lost in conflict retry: " + texts.join(" | "));
+    pass("409 conflict retries after re-read and succeeds");
+  } catch (e) { fail("conflict retry", e); }
+
+  // 16 — save pushes (mock GETs answer with the last pushed payload)
+  try {
+    let storedPayload = remotePayload(localSettings, []);
+    calls16 = mockGitHub((url, method, calls) => {
+      if (method === "PUT") {
+        try { storedPayload = b64decode(JSON.parse(calls[calls.length - 1].body).content); } catch { /* keep previous */ }
+        return { body: {} };
+      }
+      if (url.includes("/contents/")) return { body: { content: b64encode(storedPayload), sha: "sha-16" } };
+      return { body: { private: true, default_branch: "main" } };
+    });
+    d.getElementById("entry-date").value = "2026-12-12";
+    d.getElementById("entry-text").value = "Saved entry pushes to GitHub";
+    d.getElementById("entry-form").dispatchEvent(new (f().Event)("submit", { bubbles: true, cancelable: true }));
+    const sawPut = await waitUntil(() => calls16.some(c => c.method === "PUT"));
+    assert(sawPut, "no PUT recorded after save");
+    const st = await waitForStatus("success");
+    assert(st.dataset.state === "success", "status=" + st.dataset.state + " " + st.textContent);
+    const puts = calls16.filter(c => c.method === "PUT");
+    const decoded = b64decode(JSON.parse(puts[puts.length - 1].body).content);
+    assert(decoded.includes("Saved entry pushes to GitHub"), "last PUT body missing entry: " + decoded.slice(0, 200));
+    pass("saving an entry pushes it to GitHub");
+  } catch (e) { fail("save pushes", e); }
+
+  // 17 — foreground auto-sync (reuses check 16's mock, which now serves the
+  // payload pushed in check 16, so the pull merges cleanly)
+  try {
+    assert(calls16, "check 16 mock not available");
+    f().DWY.sync.resetAutoSyncThrottle();
+    const before = calls16.length;
+    f().document.dispatchEvent(new (f().Event)("visibilitychange"));
+    await sleep(400);
+    const st = await waitForStatus("success");
+    assert(calls16.slice(before).some(c => c.method === "GET" && c.url.includes("api.github.com")),
+      "no GET after visibilitychange: " + JSON.stringify(calls16.slice(before)));
+    assert(st.dataset.state === "success", "status=" + st.dataset.state + " " + st.textContent);
+    pass("foreground auto-sync issues a GET and succeeds");
+  } catch (e) { fail("foreground auto-sync", e); }
+
+  // 18 — settings adoption (spec §12): newer remote title/start date win
+  try {
+    const payload = remotePayload(
+      { title: "Synced Title", startDate: "2026-03-01", updatedAt: Date.now() + 1000 }, []);
+    const calls = mockGitHub((url, method) => {
+      if (method === "PUT") return { body: {} };
+      if (url.includes("/contents/")) return { body: { content: b64encode(payload), sha: "sha-18" } };
+      return { body: { private: true, default_branch: "main" } };
+    });
+    d.getElementById("github-sync-now").click();
+    const st = await waitForStatus("success");
+    assert(st.dataset.state === "success", "status=" + st.dataset.state + " " + st.textContent);
+    assert(calls.some(c => c.method === "GET" && c.url.includes("api.github.com")), "no GET recorded");
+    assert(d.getElementById("app-title").textContent === "Synced Title",
+      "app-title=" + d.getElementById("app-title").textContent);
+    assert(d.getElementById("set-title").value === "Synced Title",
+      "set-title=" + d.getElementById("set-title").value);
+    assert(d.getElementById("set-start").value === "2026-03-01",
+      "set-start=" + d.getElementById("set-start").value);
+    pass("newer remote settings adopted");
+  } catch (e) { fail("settings adoption", e); }
+
+  // 19 — cleanup: disconnect, restore default settings, leave no token behind
+  try {
+    f().DWY.sync.resetAutoSyncThrottle();
+    d.getElementById("github-disconnect").click();
+    const titleInput = d.getElementById("set-title");
+    titleInput.value = "Days With You";
+    titleInput.dispatchEvent(new (f().Event)("change", { bubbles: true }));
+    const startInput = d.getElementById("set-start");
+    startInput.value = "2026-02-13";
+    startInput.dispatchEvent(new (f().Event)("change", { bubbles: true }));
+    const st = statusEl();
+    assert(st.textContent.includes("GitHub disconnected"), "status=" + st.textContent);
+    const saved = JSON.parse(f().localStorage.getItem("dwy.githubSync") || "{}");
+    assert(saved.token === "", "a token survived disconnect");
+    assert(d.getElementById("app-title").textContent === "Days With You",
+      "app-title=" + d.getElementById("app-title").textContent);
+    assert(titleInput.value === "Days With You" && startInput.value === "2026-02-13",
+      "settings inputs not restored: " + titleInput.value + " / " + startInput.value);
+    pass("cleanup disconnects and restores defaults");
+  } catch (e) { fail("cleanup", e); }
 
   finished = true;
   clearTimeout(guard);
