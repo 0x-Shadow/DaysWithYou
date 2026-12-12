@@ -112,6 +112,8 @@
   }
 
   function shouldAutoSync(now, lastAt, minInterval) {
+    // lastAt === 0 means no automatic attempt has ever run and always qualifies.
+    if (lastAt === 0) return true;
     return now - lastAt >= minInterval;
   }
 
@@ -119,12 +121,7 @@
   let lastAutoSyncAt = 0; // 0 = no automatic attempt has run yet
 
   function autoSyncGate(now, minInterval) {
-    // lastAutoSyncAt === 0 means "never attempted": the first call is always
-    // allowed (Task 1: "lastAt 0 counts as never"), afterwards defer to the
-    // pure policy and stamp only when it says yes.
-    if (lastAutoSyncAt !== 0 && !shouldAutoSync(now, lastAutoSyncAt, minInterval)) {
-      return false;
-    }
+    if (!shouldAutoSync(now, lastAutoSyncAt, minInterval)) return false;
     lastAutoSyncAt = now;
     return true;
   }

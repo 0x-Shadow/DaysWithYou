@@ -148,6 +148,8 @@ test("12. shouldAutoSync: 29 999 ms fails, exactly 30 000 ms qualifies, lastAt 0
   assert.equal(shouldAutoSync(50_000, 20_001, 30_000), false);
   assert.equal(shouldAutoSync(50_000, 20_000, 30_000), true);
   assert.equal(shouldAutoSync(45_000, 0, 30_000), true);
+  // lastAt 0 qualifies even for a small now — the never-attempted rule at policy level
+  assert.equal(shouldAutoSync(1_000, 0, 30_000), true);
 });
 
 /* ── network layer (mocked fetch — never the real GitHub API) ── */
