@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Days With You</title>
   <meta name="description" content="Count the days together — and keep a diary of every one.">
-  <meta name="theme-color" content="#0a0609">
+  <meta name="theme-color" content="#f5efe3">
 
   <!-- PWA / home-screen install -->
   <link rel="manifest" href="manifest.webmanifest">
@@ -16,37 +16,47 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Days With You">
 
-  <!-- type: Fraunces (display) + Instrument Sans (UI) — cached by the SW -->
+  <!-- type: Fraunces (display) + Courier Prime (typewriter) — cached by the SW -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..900;1,9..144,400..700&family=Instrument+Sans:wght@400..700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..900;1,9..144,400..700&family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&display=swap">
 
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <main class="app">
+    <div class="airmail" aria-hidden="true"></div>
+
     <header class="app-header">
-      <div class="title-row">
-        <span class="rule" aria-hidden="true"></span>
-        <h1 id="app-title">Days With You</h1>
-        <span class="rule" aria-hidden="true"></span>
+      <div class="letterhead">
+        <div class="head-text">
+          <h1 id="app-title">Days With You</h1>
+          <p class="app-subtitle" id="app-subtitle">since 13 February 2026</p>
+        </div>
+        <span class="stamp-wrap" aria-hidden="true">
+          <span class="stamp">
+            <img src="icons/icon-192.png" alt="">
+            <span class="stamp-date" id="stamp-date">13·02·26</span>
+          </span>
+        </span>
       </div>
-      <p class="app-subtitle" id="app-subtitle">since 13 February 2026</p>
     </header>
 
     <!-- ══════════ HOME / COUNTDOWN ══════════ -->
     <section id="view-home" class="view active" aria-label="Countdown">
       <div class="card hero">
-        <p class="eyebrow" id="hero-eyebrow">together since</p>
-        <p class="hero-date" id="hero-date">13 February 2026</p>
+        <div class="hero-top">
+          <p class="eyebrow" id="hero-eyebrow">together since</p>
+          <p class="hero-date" id="hero-date">13 February 2026</p>
+        </div>
 
         <div class="day-number"><span id="day-number">—</span></div>
         <p class="day-caption" id="day-caption">days together</p>
 
         <div class="live-grid">
-          <div class="cell"><strong id="live-h">00</strong><span>hours</span></div>
-          <div class="cell"><strong id="live-m">00</strong><span>minutes</span></div>
-          <div class="cell"><strong id="live-s">00</strong><span>seconds</span></div>
+          <div class="cell"><strong id="live-h">00</strong><span>hrs</span></div>
+          <div class="cell"><strong id="live-m">00</strong><span>min</span></div>
+          <div class="cell"><strong id="live-s">00</strong><span>sec</span></div>
         </div>
 
         <p class="since-line" id="since-line">&nbsp;</p>
@@ -118,16 +128,23 @@
         <h2>Install on your phone</h2>
         <p class="hint">
           <strong>iPhone / iPad:</strong> Share&nbsp;→&nbsp;“Add to Home Screen”.<br>
-          <strong>Android:</strong> ⋮ menu&nbsp;→&nbsp;“Install app”.<br>
+          <strong>Android:</strong> browser menu&nbsp;→&nbsp;“Install app”.<br>
           It then opens full-screen and works offline.
         </p>
         <button type="button" class="btn primary" id="btn-install" hidden>Install app</button>
+        <p class="hint fallback" id="install-fallback" hidden>
+          The install dialog didn’t open — use your browser’s menu instead:<br>
+          <strong>Chrome / Edge:</strong> menu → “Install app”.<br>
+          <strong>iPhone Safari:</strong> Share → “Add to Home Screen”.
+        </p>
       </div>
     </section>
   </main>
 
   <!-- ══════════ TAB BAR ══════════ -->
   <nav class="tabbar" aria-label="Navigation">
+    <div class="airmail thin" aria-hidden="true"></div>
+    <div class="tabbar-inner">
     <button class="tab active" data-view="home" aria-label="Countdown">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.7-9.6-9.1C.7 8.4 2.6 4.7 6.2 4.2c2.2-.3 4.3.8 5.8 2.6 1.5-1.8 3.6-2.9 5.8-2.6 3.6.5 5.5 4.2 3.8 7.7C19.5 16.3 12 21 12 21z"/></svg>
       <span>Us</span>
@@ -140,6 +157,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 6a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm9-2.9v1.8l-2.1.5a7 7 0 0 0-.7 1.7l1.1 1.9-1.3 1.3-1.9-1.1a7 7 0 0 0-1.7.7l-.5 2.1h-1.8l-.5-2.1a7 7 0 0 0-1.7-.7l-1.9 1.1-1.3-1.3 1.1-1.9a7 7 0 0 0-.7-1.7L3 12.9v-1.8l2.1-.5a7 7 0 0 0 .7-1.7L4.7 7 6 5.7l1.9 1.1a7 7 0 0 0 1.7-.7l.5-2.1h1.8l.5 2.1a7 7 0 0 0 1.7.7L18 5.7 19.3 7l-1.1 1.9a7 7 0 0 0 .7 1.7l2.1.5z"/></svg>
       <span>Settings</span>
     </button>
+    </div>
   </nav>
 
   <noscript><p style="text-align:center;padding:2rem">This app needs JavaScript to count the days. ♥</p></noscript>

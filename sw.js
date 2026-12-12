@@ -1,6 +1,6 @@
 /* Days With You — service worker (offline support)
    Bump CACHE whenever you deploy changes to the shell files. */
-const CACHE = "dwy-v3";
+const CACHE = "dwy-v4";
 
 const ASSETS = [
   "./",

@@ -103,6 +103,14 @@
     setText("app-subtitle",
       (future ? "starts " : "since ") + formatDateLong(state.start));
 
+    // postage-stamp date in the letterhead
+    {
+      const sd = parseDate(state.start);
+      const p2 = n => String(n).padStart(2, "0");
+      setText("stamp-date",
+        `${p2(sd.getDate())}·${p2(sd.getMonth() + 1)}·${String(sd.getFullYear()).slice(2)}`);
+    }
+
     if (future) {
       const remain = start - now;
       const daysLeft = Math.ceil(remain / DAY);
@@ -370,20 +378,40 @@
       renderDiary();
     });
 
-    // install prompt (Android/Chrome; iOS uses the Share sheet — see hint)
+    // install prompt (Android/Chrome/Edge; iOS uses the Share sheet — see hint)
     window.addEventListener("beforeinstallprompt", ev => {
       ev.preventDefault();
       state.installPrompt = ev;
       $("btn-install").hidden = false;
+      $("install-fallback").hidden = true;
     });
     $("btn-install").addEventListener("click", async () => {
-      if (!state.installPrompt) return;
-      state.installPrompt.prompt();
-      await state.installPrompt.userChoice;
-      state.installPrompt = null;
-      $("btn-install").hidden = true;
+      const ev = state.installPrompt;
+      if (!ev) {
+        // no live prompt (expired / not installable here) → manual instructions
+        $("btn-install").hidden = true;
+        $("install-fallback").hidden = false;
+        return;
+      }
+      try {
+        ev.prompt();
+        const res = await ev.userChoice;   // "accepted" | "dismissed"
+        state.installPrompt = null;
+        if (res && res.outcome === "accepted") {
+          $("btn-install").hidden = true;
+          $("install-fallback").hidden = true;
+        }
+      } catch (err) {
+        // the deferred prompt went stale — fall back to manual instructions
+        state.installPrompt = null;
+        $("btn-install").hidden = true;
+        $("install-fallback").hidden = false;
+      }
     });
-    window.addEventListener("appinstalled", () => { $("btn-install").hidden = true; });
+    window.addEventListener("appinstalled", () => {
+      $("btn-install").hidden = true;
+      $("install-fallback").hidden = true;
+    });
   }
 
   function exportDiary() {
