@@ -20,7 +20,6 @@ const PAPER = new Color("#F5EFE3");
 const PAPER_LO = new Color("#E7DEC9");
 const INK = new Color("#26211C");
 const INK_SOFT = new Color("#6B6259");
-const INK_FAINT = new Color("#9A9084");
 const WAX = new Color("#A8372D");
 
 function parseParam() {
@@ -112,7 +111,8 @@ function buildWidget() {
   if (days < 0) {
     const toGo = -days;
     big = String(toGo);
-    caption = toGo === 1 ? "DAY TO GO" : "DAYS TO GO";
+    caption = isSmall ? (toGo === 1 ? "DAY TO GO" : "DAYS TO GO")
+                      : "UNTIL OUR STORY BEGINS";
     percent = "0%";
     rulerLeft = "STARTS";
     rulerRight = fmtDate(start).toUpperCase();
@@ -127,7 +127,9 @@ function buildWidget() {
     frac = milestoneToday ? 1 : (days - prev) / 100;
     const pct = milestoneToday ? 100 : Math.round(frac * 100);
     big = String(days);
-    caption = days === 1 ? "DAY TOGETHER" : "DAYS TOGETHER";
+    caption = isSmall
+      ? (days === 1 ? "DAY OF US" : "DAYS OF US")
+      : (days === 1 ? "DAY OF OUR STORY" : "DAYS OF OUR STORY");
     percent = pct + "%";
     rulerLeft = "DAY " + prev;
     rulerRight = "DAY " + next;
@@ -186,11 +188,11 @@ function buildWidget() {
     rulerStack.layoutHorizontally();
     const rl = rulerStack.addText(rulerLeft);
     rl.font = Font.regularSystemFont(9);
-    rl.textColor = INK_FAINT;
+    rl.textColor = INK_SOFT;
     rulerStack.addSpacer();
     const rr = rulerStack.addText(rulerRight);
     rr.font = Font.regularSystemFont(9);
-    rr.textColor = INK_FAINT;
+    rr.textColor = INK_SOFT;
 
     w.addSpacer(3);
   } else {

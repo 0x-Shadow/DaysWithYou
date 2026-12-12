@@ -223,6 +223,13 @@ body::after {
   color: var(--wax);
   margin-top: 12px;
 }
+.love-note {
+  margin-top: 8px;
+  color: var(--ink-soft);
+  font-family: var(--serif);
+  font-size: 0.92rem;
+  font-style: italic;
+}
 
 /* hours · min · sec — ledger cells with dotted dividers */
 .live-grid {
@@ -339,6 +346,15 @@ body::after {
   font-size: 1.15rem;
   color: var(--ink);
 }
+.field-label {
+  display: block;
+  margin-top: 18px;
+  color: var(--ink-soft);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
 .form-head input {
   font-family: var(--mono);
   font-size: 0.78rem;
@@ -369,9 +385,9 @@ body::after {
   min-height: 124px;
   margin-top: 6px;
 }
-.form textarea::placeholder { color: var(--ink-faint); font-style: italic; }
-.form textarea:focus { outline: none; border-bottom-color: var(--wax); }
-.form-head input:focus { outline: none; border-color: var(--wax); }
+.form textarea::placeholder { color: var(--ink-soft); font-style: italic; }
+.form textarea:focus { border-bottom-color: var(--wax); }
+.form-head input:focus { border-color: var(--wax); }
 .form-actions {
   display: flex;
   align-items: center;
@@ -433,7 +449,9 @@ body::after {
   text-transform: uppercase;
   color: var(--ink-soft);
   cursor: pointer;
-  padding: 6px 2px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px;
   touch-action: manipulation;
 }
 .link-btn:hover { color: var(--ink); }
@@ -485,9 +503,20 @@ body::after {
   background: var(--sheet);
   color: var(--ink);
 }
-.field input:focus { outline: none; border-color: var(--wax); }
+.field input:focus { border-color: var(--wax); }
 .hint { font-size: 0.8rem; color: var(--ink-soft); line-height: 1.75; margin-bottom: 14px; }
 .hint strong { color: var(--ink); font-weight: 700; }
+.hint a { color: var(--wax-deep); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.sync-status {
+  min-height: 1.6em;
+  margin-top: 12px;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  line-height: 1.6;
+}
+.sync-status[data-state="success"] { color: var(--ink); }
+.sync-status[data-state="error"] { color: var(--wax-deep); }
+.btn:disabled { cursor: wait; opacity: 0.65; }
 
 /* ── buttons: stamped, sharp ────────────── */
 .btn {
@@ -500,6 +529,7 @@ body::after {
   letter-spacing: 0.16em;
   text-transform: uppercase;
   border-radius: var(--radius);
+  min-height: 44px;
   padding: 13px 22px;
   border: 1px solid transparent;
   cursor: pointer;
@@ -571,6 +601,14 @@ body::after {
   width: 26px;
   height: 2px;
   background: var(--wax);
+}
+.tab:focus-visible,
+.link-btn:focus-visible,
+.form textarea:focus-visible,
+.form-head input:focus-visible,
+.field input:focus-visible {
+  outline: 2px solid var(--wax);
+  outline-offset: 3px;
 }
 
 /* ── desktop: sheet of paper on a desk ──── */

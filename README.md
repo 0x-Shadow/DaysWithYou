@@ -56,23 +56,17 @@ Open that link in Chrome (Android) / Safari (iPhone), then:
 > per-device: entries written on the PC copy don't appear on the
 > phone until you **Export** there and **Import** on the phone.
 
-## Home-screen widget (Android)
+## Home-screen widgets
 
-A web app can be installed as an icon, but browsers may not place
-**widgets** on the home screen — Android reserves those for native apps.
-For a live countdown widget (like *Pretty Progress*), install the tiny
-native companion in the sibling folder
-[`../DaysWithYouWidget/`](../DaysWithYouWidget/README.md):
+The PWA can be installed as an app icon, but a PWA by itself cannot add a
+native home-screen widget. This repository includes an iPhone widget script
+for Scriptable in [`ios/`](ios/README.md). It does not include Android widget
+source code or an APK; Android needs a separate native companion app.
 
-1. Copy `DaysWithYou-Widget.apk` to the phone and open it to install.
-2. Long-press the home screen → **Widgets** → **Days With You** → drag it out.
-3. The widget shows days together + progress to the next 100-day mark and
-   opens this diary when tapped. Its start date is set in the widget app
-   (default **13 February 2026**) — keep it in sync with Settings here.
-
-**iPhone:** true widgets need a native app, but the free
-[Scriptable](https://scriptable.app) app can run a JavaScript widget
-with the same design — see [`ios/`](ios/README.md).
+For Android, the companion should use the same paper, ink, and wax-red palette,
+show the day count and next milestone at a glance, and open this diary when
+tapped. Its saved start date must be kept in sync with Settings in the PWA.
+Installing the PWA on Android still gives you the full-screen app, not a widget.
 
 ## Change your date
 

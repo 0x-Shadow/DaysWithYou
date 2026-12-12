@@ -19,7 +19,7 @@ Paper      #f5efe3 (base) · #faf6ec (highlight) · #ece3d1 (shadow)
 Sheet      #fffdf6  — stamp paper, input backgrounds
 Ink        #26211c  primary text
 Ink-soft   #6b6259  secondary text, labels
-Ink-faint  #9a9084  placeholders, ruler ticks
+Ink-faint  #9a9084  decorative ruler ticks and hairlines; small text uses Ink-soft
 Wax        #a8372d  THE accent: active tab, primary button, day labels,
                     eyebrow, progress fill, stamp date
 Air-blue   #2f4f7f  airmail stripe motif ONLY — never used alone

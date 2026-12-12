@@ -52,6 +52,7 @@
 
         <div class="day-number"><span id="day-number">—</span></div>
         <p class="day-caption" id="day-caption">days together</p>
+        <p class="love-note">still choosing each other</p>
 
         <div class="live-grid">
           <div class="cell"><strong id="live-h">00</strong><span>hrs</span></div>
@@ -66,7 +67,11 @@
             <span id="ms-name">Next milestone</span>
             <span id="ms-in" class="ms-in"></span>
           </div>
-          <div class="progress"><div class="progress-fill" id="ms-progress"></div></div>
+          <div class="progress" id="milestone-progress" role="progressbar"
+            aria-label="Progress to next relationship milestone"
+            aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="progress-fill" id="ms-progress"></div>
+          </div>
         </div>
 
         <div class="milestone-chips" id="milestone-chips"></div>
@@ -80,8 +85,9 @@
           <h2 id="form-title">New entry</h2>
           <input type="date" id="entry-date" required>
         </div>
+        <label class="field-label" for="entry-text">A note for our story</label>
         <textarea id="entry-text" rows="4" maxlength="4000"
-          placeholder="What happened today? A small moment, a big feeling…"
+          placeholder="The little things are worth keeping…"
           required></textarea>
         <div class="form-actions">
           <button type="submit" class="btn primary" id="entry-submit">Save entry</button>
@@ -93,7 +99,7 @@
       <div id="timeline" class="timeline"></div>
       <p id="diary-empty" class="empty" hidden>
         <span class="empty-heart">♥</span>
-        Your story starts here.<br>Write the first entry above — even one line counts.
+        The first page is waiting.<br>A small moment is enough to begin.
       </p>
     </section>
 
@@ -117,11 +123,50 @@
           or to move it to another phone.</p>
         <div class="btn-row">
           <button type="button" class="btn primary" id="btn-export">Export</button>
-          <label class="btn ghost" tabindex="0">Import
-            <input type="file" id="import-file" accept="application/json,.json" hidden>
-          </label>
+          <button type="button" class="btn ghost" id="btn-import">Import</button>
+          <input type="file" id="import-file" accept="application/json,.json" hidden>
         </div>
         <button type="button" class="btn danger" id="btn-clear">Delete all entries…</button>
+      </div>
+
+      <div class="card settings-group" aria-labelledby="github-sync-title">
+        <h2 id="github-sync-title">Sync between phones</h2>
+        <p class="hint">
+          Keep your diary on both phones with a private GitHub repository. Create a
+          <a href="https://github.com/new" target="_blank" rel="noreferrer">new private repository</a>
+          just for your diary. GitHub keeps a history of changes, including deleted notes.
+          Notes are not encrypted; GitHub can read them.
+        </p>
+        <label class="field">
+          <span>GitHub username or organization</span>
+          <input type="text" id="github-owner" autocomplete="username"
+            autocapitalize="none" spellcheck="false">
+        </label>
+        <label class="field">
+          <span>Private repository name</span>
+          <input type="text" id="github-repo" autocomplete="off"
+            autocapitalize="none" spellcheck="false">
+        </label>
+        <label class="field">
+          <span>Fine-grained access token</span>
+          <input type="password" id="github-token" autocomplete="off"
+            autocapitalize="none" spellcheck="false">
+        </label>
+        <p class="hint">
+          Create a
+          <a href="https://github.com/settings/personal-access-tokens/new"
+            target="_blank" rel="noreferrer">fine-grained token</a>
+          for only this repository, with <strong>Contents: read and write</strong>.
+          The token is saved in this browser on this phone. Use the same private
+          repository and token on your iPhone.
+        </p>
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="github-connect">Connect &amp; sync</button>
+          <button type="button" class="btn ghost" id="github-sync-now" disabled>Sync now</button>
+          <button type="button" class="btn ghost" id="github-disconnect">Disconnect</button>
+        </div>
+        <p class="sync-status" id="github-sync-status" role="status"
+          aria-live="polite" aria-atomic="true">Diary sync is off.</p>
       </div>
 
       <div class="card settings-group">
@@ -145,15 +190,15 @@
   <nav class="tabbar" aria-label="Navigation">
     <div class="airmail thin" aria-hidden="true"></div>
     <div class="tabbar-inner">
-    <button class="tab active" data-view="home" aria-label="Countdown">
+    <button class="tab active" data-view="home" aria-pressed="true">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.7-9.6-9.1C.7 8.4 2.6 4.7 6.2 4.2c2.2-.3 4.3.8 5.8 2.6 1.5-1.8 3.6-2.9 5.8-2.6 3.6.5 5.5 4.2 3.8 7.7C19.5 16.3 12 21 12 21z"/></svg>
-      <span>Us</span>
+      <span>Our story</span>
     </button>
-    <button class="tab" data-view="diary" aria-label="Diary">
+    <button class="tab" data-view="diary" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11a3 3 0 0 1 3 3v15H8a3 3 0 0 1-3-3V3zm2 2v13a1 1 0 0 0 1 1h10V6a1 1 0 0 0-1-1H7zm2 3h7v2H9V8zm0 4h7v2H9v-2z"/></svg>
       <span>Diary</span>
     </button>
-    <button class="tab" data-view="settings" aria-label="Settings">
+    <button class="tab" data-view="settings" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 6a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm9-2.9v1.8l-2.1.5a7 7 0 0 0-.7 1.7l1.1 1.9-1.3 1.3-1.9-1.1a7 7 0 0 0-1.7.7l-.5 2.1h-1.8l-.5-2.1a7 7 0 0 0-1.7-.7l-1.9 1.1-1.3-1.3 1.1-1.9a7 7 0 0 0-.7-1.7L3 12.9v-1.8l2.1-.5a7 7 0 0 0 .7-1.7L4.7 7 6 5.7l1.9 1.1a7 7 0 0 0 1.7-.7l.5-2.1h1.8l.5 2.1a7 7 0 0 0 1.7.7L18 5.7 19.3 7l-1.1 1.9a7 7 0 0 0 .7 1.7l2.1.5z"/></svg>
       <span>Settings</span>
     </button>

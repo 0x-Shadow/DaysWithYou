@@ -18,12 +18,17 @@ JavaScript widgets. This folder has that script, in the same
 4. Long-press the new widget → **Edit Widget**:
    - **Script:** Days With You
    - **Parameter:** `2026-02-13` (your start date — change it if yours differs)
-5. Tap **Done**. The widget shows days together + progress to the next
-   100-day milestone. Tapping it opens the web diary.
+5. Tap **Done**. The widget shows your days together, a small story-like
+   caption, and (on medium/large sizes) progress to the next 100-day mark.
+   Tapping it opens the web diary.
 
 Optional parameter format: `Our Title|2026-02-13` sets a custom title
 and start date. Leave the parameter blank for the defaults
 ("Days With You", 13 Feb 2026).
+
+For a more personal widget, use a short shared name as the title (for example,
+`Mia & Sam|2026-02-13`). Keep the date the same as **Settings → Start date**
+in the PWA; Scriptable cannot read the PWA's private local storage.
 
 ## Good to know
 
