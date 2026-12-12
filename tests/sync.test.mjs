@@ -4,8 +4,12 @@ import { createRequire } from "node:module";
 
 globalThis.window = globalThis; // sync.js attaches to window
 createRequire(import.meta.url)("../sync.js");
-const { mergeDiary, mergeSettings, makePayload, normalizeRemoteDiary, shouldAutoSync } =
-  globalThis.DWY.sync;
+const {
+  mergeDiary, mergeSettings, makePayload, normalizeRemoteDiary, shouldAutoSync,
+  syncOnce, autoSyncGate, resetAutoSyncThrottle,
+} = globalThis.DWY.sync;
+
+const realFetch = globalThis.fetch;
 
 const UNCHANGED = "Your local diary was left unchanged.";
 
@@ -144,4 +148,250 @@ test("12. shouldAutoSync: 29 999 ms fails, exactly 30 000 ms qualifies, lastAt 0
   assert.equal(shouldAutoSync(50_000, 20_001, 30_000), false);
   assert.equal(shouldAutoSync(50_000, 20_000, 30_000), true);
   assert.equal(shouldAutoSync(45_000, 0, 30_000), true);
+});
+
+/* ── network layer (mocked fetch — never the real GitHub API) ── */
+
+const OWNER = "0x-Shadow";
+const REPO = "diary";
+const TOKEN = "ghp_TEST_TOKEN_NOT_REAL";
+const REPO_URL = `https://api.github.com/repos/${OWNER}/${REPO}`;
+const READ_URL = `${REPO_URL}/contents/days-with-you/diary.json?ref=main`;
+const WRITE_URL = `${REPO_URL}/contents/days-with-you/diary.json`;
+const SETTINGS = { title: "Our Story", startDate: "2026-02-13", updatedAt: 7 };
+
+const localOf = (entries = [], deleted = []) =>
+  ({ owner: OWNER, repo: REPO, token: TOKEN, entries, deleted, settings: SETTINGS });
+
+const toBase64 = (text) => Buffer.from(text, "utf8").toString("base64");
+const fromBase64 = (content) => Buffer.from(content, "base64").toString("utf8");
+
+/** Recording mock: pushes {url, method, body} for every request, then asks
+    script(url, method, calls) for {status, body} and hands sync.js a plain
+    response object exposing .ok, .status and .json(). */
+function recordingFetch(calls, script) {
+  return async (url, options = {}) => {
+    const method = (options.method || "GET").toUpperCase();
+    calls.push({ url: String(url), method, body: options.body });
+    const { status = 200, body } = script(String(url), method, calls);
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      async json() {
+        if (body === undefined) throw new Error("mock response has no JSON body");
+        return body;
+      },
+    };
+  };
+}
+
+const unexpected = (method, url) =>
+  ({ status: 500, body: { message: `unexpected ${method} ${url}` } });
+
+const putsIn = (calls) => calls.filter((c) => c.method === "PUT");
+
+test("13. syncOnce happy path: remote-only entry merges in and exactly one PUT round-trips the merged payload", async () => {
+  const calls = [];
+  const localEntry = { id: "local-1", date: "2026-12-01", text: "written here", created: 1 };
+  const remoteEntry = { id: "remote-1", date: "2026-12-02", text: "written there", created: 2 };
+  const remotePayload = makePayload({ settings: SETTINGS, entries: [remoteEntry], deleted: [] });
+  const local = localOf([localEntry]);
+
+  globalThis.fetch = recordingFetch(calls, (url, method) => {
+    if (method === "GET" && url === REPO_URL) {
+      return { status: 200, body: { private: true, default_branch: "main" } };
+    }
+    if (method === "GET" && url === READ_URL) {
+      return { status: 200, body: { content: toBase64(remotePayload), sha: "sha-remote" } };
+    }
+    if (method === "PUT" && url === WRITE_URL) {
+      return { status: 200, body: { content: "pushed", sha: "sha-new" } };
+    }
+    return unexpected(method, url);
+  });
+
+  try {
+    const result = await syncOnce(local);
+
+    assert.equal(result.message, "Synced with 0x-Shadow/diary.");
+    assert.equal(result.localChanged, true);
+    assert.equal(result.remoteChanged, true);
+    assert.deepEqual(result.entries.map((e) => e.id), ["local-1", "remote-1"]);
+    assert.deepEqual(calls.map((c) => c.method), ["GET", "GET", "PUT"]);
+
+    const put = putsIn(calls)[0];
+    assert.equal(put.url, WRITE_URL);
+    const body = JSON.parse(put.body);
+    assert.equal(body.message, "Sync Days With You diary");
+    assert.equal(body.sha, "sha-remote");
+    assert.equal(body.branch, "main");
+    assert.equal(
+      fromBase64(body.content),
+      makePayload({ settings: local.settings, entries: result.entries, deleted: result.deleted }),
+    );
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("14. syncOnce refuses a public repository and issues no PUT", async () => {
+  const calls = [];
+  const local = localOf([{ id: "local-1", date: "2026-12-01", text: "private note", created: 1 }]);
+
+  globalThis.fetch = recordingFetch(calls, (url, method) => {
+    if (method === "GET" && url === REPO_URL) {
+      return { status: 200, body: { private: false, default_branch: "main" } };
+    }
+    return unexpected(method, url);
+  });
+
+  try {
+    await assert.rejects(syncOnce(local), /must be a private GitHub repository/);
+    assert.equal(putsIn(calls).length, 0);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("15. syncOnce surfaces a 401 as the token error and never writes", async () => {
+  const calls = [];
+  const local = localOf([{ id: "local-1", date: "2026-12-01", text: "private note", created: 1 }]);
+
+  globalThis.fetch = recordingFetch(calls, (url, method) => {
+    if (method === "GET" && url === REPO_URL) {
+      return { status: 401, body: { message: "Bad credentials" } };
+    }
+    return unexpected(method, url);
+  });
+
+  try {
+    await assert.rejects(syncOnce(local), /rejected this token/);
+    assert.equal(putsIn(calls).length, 0);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("16. syncOnce retries a 409 conflict: re-reads the newer remote, second PUT succeeds", async () => {
+  const calls = [];
+  const localEntry = { id: "local-1", date: "2026-12-01", text: "from phone A", created: 1 };
+  const firstRemote = { id: "remote-1", date: "2026-12-02", text: "first remote", created: 2 };
+  const newerRemote = { id: "remote-2", date: "2026-12-03", text: "newer remote", created: 3 };
+  const firstPayload = makePayload({ settings: SETTINGS, entries: [firstRemote], deleted: [] });
+  const newerPayload = makePayload({ settings: SETTINGS, entries: [newerRemote], deleted: [] });
+
+  let reads = 0;
+  let writes = 0;
+  globalThis.fetch = recordingFetch(calls, (url, method) => {
+    if (method === "GET" && url === REPO_URL) {
+      return { status: 200, body: { private: true, default_branch: "main" } };
+    }
+    if (method === "GET" && url === READ_URL) {
+      reads += 1;
+      return {
+        status: 200,
+        body: {
+          content: toBase64(reads === 1 ? firstPayload : newerPayload),
+          sha: reads === 1 ? "sha-1" : "sha-2",
+        },
+      };
+    }
+    if (method === "PUT" && url === WRITE_URL) {
+      writes += 1;
+      return writes === 1
+        ? { status: 409, body: { message: "Conflict" } }
+        : { status: 200, body: { content: "pushed", sha: "sha-3" } };
+    }
+    return unexpected(method, url);
+  });
+
+  try {
+    const result = await syncOnce(localOf([localEntry]));
+
+    assert.deepEqual(calls.map((c) => c.method), ["GET", "GET", "PUT", "GET", "PUT"]);
+    assert.equal(result.remoteChanged, true);
+    assert.ok(
+      result.entries.some((e) => e.id === "remote-2"),
+      "the newer remote entry must be adopted after the retry",
+    );
+    const lastPut = putsIn(calls)[putsIn(calls).length - 1];
+    assert.equal(JSON.parse(lastPut.body).sha, "sha-2");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("17. syncOnce no-op: an identical remote payload issues no PUT at all", async () => {
+  const calls = [];
+  const entries = [{ id: "a", date: "2026-12-01", text: "same on both phones", created: 1 }];
+  const local = localOf(entries);
+  const remotePayload = makePayload({ settings: SETTINGS, entries, deleted: [] });
+
+  globalThis.fetch = recordingFetch(calls, (url, method) => {
+    if (method === "GET" && url === REPO_URL) {
+      return { status: 200, body: { private: true, default_branch: "main" } };
+    }
+    if (method === "GET" && url === READ_URL) {
+      return { status: 200, body: { content: toBase64(remotePayload), sha: "sha-same" } };
+    }
+    return unexpected(method, url);
+  });
+
+  try {
+    const result = await syncOnce(local);
+
+    assert.equal(result.remoteChanged, false);
+    assert.equal(result.localChanged, false);
+    assert.deepEqual(calls.map((c) => c.method), ["GET", "GET"]);
+    assert.equal(putsIn(calls).length, 0);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("18. syncOnce: a corrupt remote file throws and leaves the local object untouched", async () => {
+  const calls = [];
+  const local = localOf([{ id: "local-1", date: "2026-12-01", text: "kept safe", created: 1 }]);
+  const snapshot = structuredClone(local);
+  const corrupt = toBase64('{"app":"Other","entries":[],"deleted":[]}');
+
+  globalThis.fetch = recordingFetch(calls, (url, method) => {
+    if (method === "GET" && url === REPO_URL) {
+      return { status: 200, body: { private: true, default_branch: "main" } };
+    }
+    if (method === "GET" && url === READ_URL) {
+      return { status: 200, body: { content: corrupt, sha: "sha-corrupt" } };
+    }
+    return unexpected(method, url);
+  });
+
+  try {
+    await assert.rejects(syncOnce(local), /left unchanged/);
+    assert.deepEqual(local, snapshot);
+    assert.equal(putsIn(calls).length, 0);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+/* ── stateful throttle gate ── */
+
+test("19. autoSyncGate allows the first attempt, then blocks a second call inside the window", () => {
+  resetAutoSyncThrottle();
+  assert.equal(autoSyncGate(1_000, 30_000), true);
+  assert.equal(autoSyncGate(1_001, 30_000), false);
+});
+
+test("20. autoSyncGate returns true again once the interval has elapsed", () => {
+  resetAutoSyncThrottle();
+  assert.equal(autoSyncGate(1_000, 30_000), true); // stamps 1 000
+  assert.equal(autoSyncGate(31_000, 30_000), true); // exactly 30 000 ms later
+});
+
+test("21. resetAutoSyncThrottle clears the stamp so the next gate call is true again", () => {
+  resetAutoSyncThrottle();
+  assert.equal(autoSyncGate(40_000, 30_000), true);
+  assert.equal(autoSyncGate(40_001, 30_000), false);
+  resetAutoSyncThrottle();
+  assert.equal(autoSyncGate(40_001, 30_000), true);
 });
