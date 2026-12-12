@@ -47,6 +47,14 @@
   const $ = id => document.getElementById(id);
   const pad = n => String(n).padStart(2, "0");
 
+  /** Write to the DOM only when the value actually changed — the countdown
+      ticks every second and gratuitous writes cause visible flicker. */
+  const setText = (id, text) => {
+    const el = $(id);
+    if (el && el.textContent !== text) el.textContent = text;
+  };
+  let lastChipDays = null;   // chips only rebuild when the day count changes
+
   /** Parse "YYYY-MM-DD" as a LOCAL date (never UTC). */
   function parseDate(s) {
     const [y, m, d] = s.split("-").map(Number);
@@ -90,22 +98,23 @@
     const now = new Date();
     const future = startOfDay(start) > startOfDay(now);
 
-    $("hero-eyebrow").textContent = future ? "our story begins" : "together since";
-    $("hero-date").textContent = formatDateLong(state.start);
-    $("app-subtitle").textContent =
-      (future ? "starts " : "since ") + formatDateLong(state.start);
+    setText("hero-eyebrow", future ? "our story begins" : "together since");
+    setText("hero-date", formatDateLong(state.start));
+    setText("app-subtitle",
+      (future ? "starts " : "since ") + formatDateLong(state.start));
 
     if (future) {
       const remain = start - now;
       const daysLeft = Math.ceil(remain / DAY);
-      $("day-number").textContent = daysLeft;
-      $("day-caption").textContent = daysLeft === 1 ? "day until we start" : "days until we start";
-      $("live-h").textContent = pad(Math.floor(remain / 3600000) % 24);
-      $("live-m").textContent = pad(Math.floor(remain / 60000) % 60);
-      $("live-s").textContent = pad(Math.floor(remain / 1000) % 60);
-      $("since-line").textContent = formatDateLong(state.start);
+      setText("day-number", String(daysLeft));
+      setText("day-caption", daysLeft === 1 ? "day until we start" : "days until we start");
+      setText("live-h", pad(Math.floor(remain / 3600000) % 24));
+      setText("live-m", pad(Math.floor(remain / 60000) % 60));
+      setText("live-s", pad(Math.floor(remain / 1000) % 60));
+      setText("since-line", formatDateLong(state.start));
       $("milestone-next").hidden = true;
       $("milestone-chips").hidden = true;
+      lastChipDays = null;
       return;
     }
 
@@ -113,18 +122,18 @@
     const days = Math.floor(elapsed / DAY);
     const rem = elapsed - days * DAY;
 
-    $("day-number").textContent = days;
-    $("day-caption").textContent = days === 1 ? "day together" : "days together";
-    $("live-h").textContent = pad(Math.floor(rem / 3600000));
-    $("live-m").textContent = pad(Math.floor(rem / 60000) % 60);
-    $("live-s").textContent = pad(Math.floor(rem / 1000) % 60);
+    setText("day-number", String(days));
+    setText("day-caption", days === 1 ? "day together" : "days together");
+    setText("live-h", pad(Math.floor(rem / 3600000)));
+    setText("live-m", pad(Math.floor(rem / 60000) % 60));
+    setText("live-s", pad(Math.floor(rem / 1000) % 60));
 
     const weeks = Math.floor(days / 7);
     const months = monthsBetween(start, now);
     const parts = [`Today is day ${days + 1}`];
     if (weeks >= 1) parts.push(plural(weeks, "week"));
     if (months >= 1) parts.push(plural(months, "month"));
-    $("since-line").textContent = parts.join("  ·  ");
+    setText("since-line", parts.join("  ·  "));
 
     renderMilestone(days, start, now);
     renderChips(days);
@@ -182,13 +191,17 @@
     $("milestone-next").hidden = false;
 
     const inDays = daysBetween(now, upcoming.date);
-    $("ms-name").textContent = upcoming.label;
-    $("ms-in").textContent = inDays === 0 ? "today ♥" :
-      inDays === 1 ? "tomorrow" : `in ${plural(inDays, "day")}`;
-    $("ms-progress").style.width = `${Math.max(3, Math.min(100, upcoming.progress))}%`;
+    setText("ms-name", upcoming.label);
+    setText("ms-in", inDays === 0 ? "today ♥" :
+      inDays === 1 ? "tomorrow" : `in ${plural(inDays, "day")}`);
+    const width = `${Math.max(3, Math.min(100, upcoming.progress))}%`;
+    const fill = $("ms-progress");
+    if (fill.style.width !== width) fill.style.width = width;
   }
 
   function renderChips(days) {
+    if (days === lastChipDays) return;   // no rebuild → no animation replay/flicker
+    lastChipDays = days;
     const box = $("milestone-chips");
     box.hidden = false;
     const reached = MILESTONE_DAYS.filter(m => m <= days);
@@ -452,6 +465,13 @@
     showView(location.hash.slice(1) || "home", false);
 
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      // Reload once when an UPDATED service worker takes over, so shell changes
+      // reach the user — but never on the very first install (avoids reload loops).
+      let controlled = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (controlled) location.reload();
+        controlled = true;
+      });
       navigator.serviceWorker.register("sw.js").catch(() => { /* offline support unavailable */ });
     }
   }

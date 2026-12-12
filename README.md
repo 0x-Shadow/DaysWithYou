@@ -57,7 +57,8 @@ The default is **13 February 2026**.
 3. Visit `https://<user>.github.io/<repo>/` and add it to your home screen.
 
 After you edit any shell file (`index.html`, `styles.css`, `app.js`), bump
-`CACHE` in `sw.js` (e.g. `dwy-v2`) so phones pick up the update.
+`CACHE` in `sw.js` (currently `dwy-v2` → `dwy-v3`, and so on) so phones pick
+up the update — the app reloads itself once when a new service worker lands.
 
 ## Regenerate icons
 
@@ -69,3 +70,5 @@ powershell -File scripts/generate-icons.ps1
 
 Vanilla HTML/CSS/JS — zero dependencies, zero build step.
 Files: `index.html` · `styles.css` · `app.js` · `manifest.webmanifest` · `sw.js` · `icons/`
+Typography: **Playfair Display** (Google Fonts, cached by the service worker —
+falls back to system serif offline).

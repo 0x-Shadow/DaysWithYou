@@ -1,6 +1,6 @@
 /* Days With You — service worker (offline support)
    Bump CACHE whenever you deploy changes to the shell files. */
-const CACHE = "dwy-v1";
+const CACHE = "dwy-v2";
 
 const ASSETS = [
   "./",
@@ -31,10 +31,29 @@ self.addEventListener("activate", event => {
 });
 
 /* Cache-first, refresh in the background (stale-while-revalidate) */
+/* Google Fonts hosts — cache-first so the typography survives offline */
+const FONT_HOSTS = new Set(["fonts.googleapis.com", "fonts.gstatic.com"]);
+
 self.addEventListener("fetch", event => {
   const req = event.request;
   if (req.method !== "GET") return;
-  if (new URL(req.url).origin !== self.location.origin) return;
+  const url = new URL(req.url);
+
+  if (url.origin !== self.location.origin) {
+    if (!FONT_HOSTS.has(url.hostname)) return;
+    event.respondWith(
+      caches.match(req).then(cached =>
+        cached || fetch(req).then(res => {
+          if (res.ok || res.type === "opaque") {
+            const copy = res.clone();
+            caches.open(CACHE).then(cache => cache.put(req, copy));
+          }
+          return res;
+        }).catch(() => cached || Response.error())
+      )
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(req).then(cached => {
