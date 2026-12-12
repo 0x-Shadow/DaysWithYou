@@ -70,6 +70,10 @@ native companion in the sibling folder
    opens this diary when tapped. Its start date is set in the widget app
    (default **13 February 2026**) — keep it in sync with Settings here.
 
+**iPhone:** true widgets need a native app, but the free
+[Scriptable](https://scriptable.app) app can run a JavaScript widget
+with the same design — see [`ios/`](ios/README.md).
+
 ## Change your date
 
 Open **Settings** → *Start date* → pick your day. It saves instantly.
